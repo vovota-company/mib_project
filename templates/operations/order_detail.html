@@ -1,0 +1,77 @@
+{% extends 'operations/base.html' %}
+{% block title %}{{ order.order_number }}{% endblock %}
+{% block crumb %}<a href="{% url 'operations_orders' %}" class="text-decoration-none text-success">Orders</a> / {{ order.order_number }}{% endblock %}
+{% block heading %}{{ order.order_number }}{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card p-3 mb-3">
+      <div class="d-flex justify-content-between"><h6 class="fw-bold">Items ordered</h6><span class="badge badge-soft">{{ order.get_status_display }}</span></div>
+      <div class="table-responsive"><table class="table">
+        <thead><tr><th>Product</th><th>Manufacturer</th><th>Qty</th><th>Unit price</th><th>Total</th></tr></thead>
+        <tbody>{% for item in order.items.all %}<tr><td>{{ item.product_name }}</td><td>{{ item.manufacturer_name }}</td><td>{{ item.quantity }}</td><td>{{ item.unit_price|floatformat:0 }} BIF</td><td>{{ item.total_price|floatformat:0 }} BIF</td></tr>{% endfor %}</tbody>
+      </table></div>
+      <div class="ms-auto" style="max-width:260px">
+        <div class="d-flex justify-content-between py-1"><span class="muted">Subtotal</span>{{ order.subtotal|floatformat:0 }} BIF</div>
+        <div class="d-flex justify-content-between py-1"><span class="muted">Discount</span>{{ order.discount|floatformat:0 }} BIF</div>
+        <div class="d-flex justify-content-between py-1"><span class="muted">Delivery</span>{{ order.delivery_fee|floatformat:0 }} BIF</div>
+        <div class="d-flex justify-content-between py-2 border-top fw-bold"><span>Total</span>{{ order.total_amount|floatformat:0 }} BIF</div>
+      </div>
+    </div>
+
+    <div class="card p-3 mb-3">
+      <h6 class="fw-bold mb-3">Generate order documents</h6>
+      <p class="muted small">Generate a PDF for any document below. Each PDF is saved to this order and includes its own document number, QR code and public verification link.</p>
+      <div class="row g-2">
+        {% for key,label in document_types %}
+        <div class="col-md-6">
+          <form method="post" action="{% url 'operations_generate_document' order.pk key %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-success w-100 text-start">
+              <i class="bi bi-file-earmark-pdf me-2"></i>Generate {{ label }} PDF
+            </button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card p-3">
+      <h6 class="fw-bold">Generated documents</h6>
+      {% for doc in order.documents.all %}
+      <div class="d-flex flex-wrap justify-content-between align-items-center border-bottom py-2 gap-2">
+        <div><div class="fw-semibold">{{ doc.get_document_type_display }}</div><div class="muted small">{{ doc.document_number }} · {{ doc.created_at|date:"Y-m-d H:i" }}</div></div>
+        <div class="d-flex gap-3">
+          {% if doc.pdf %}<a href="{% url 'operations_download_document' order.pk doc.id %}" class="small text-success"><i class="bi bi-download me-1"></i>Download PDF</a>{% endif %}
+          <a href="{% url 'verify_document' doc.verification_id %}" target="_blank" class="small text-success">Verify</a>
+        </div>
+      </div>
+      {% empty %}<p class="muted small mb-0">No documents generated for this order yet.</p>{% endfor %}
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card p-3 mb-3">
+      <h6 class="fw-bold">Update order status</h6>
+      <form method="post" action="{% url 'operations_update_order_status' order.pk %}">{% csrf_token %}
+        <select name="status" class="form-select mb-3">{% for key,label in statuses %}<option value="{{ key }}" {% if order.status == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <button class="btn btn-green w-100">Save status</button>
+      </form>
+    </div>
+    <div class="card p-3">
+      <h6 class="fw-bold">Customer & delivery</h6>
+      <div class="fw-semibold">{{ order.client.user.get_full_name|default:order.client.user.email }}</div>
+      <div class="muted small mb-2">{{ order.client.user.email }}<br>{{ order.client.user.phone_number }}</div><hr>
+      <div class="small fw-semibold">{{ order.delivery_address.recipient_name }}</div>
+      <div class="muted small">{{ order.delivery_address.phone_number }}<br>{{ order.delivery_address.colline }}, {{ order.delivery_address.zone }}<br>{{ order.delivery_address.commune }}, {{ order.delivery_address.province }}<br>{{ order.delivery_address.details }}</div><hr>
+      <div class="small"><strong>Payment:</strong> {{ order.payment_method }} / {{ order.payment_status }}</div>
+      {% if order.customer_notes %}<div class="small mt-2"><strong>Customer notes:</strong><br>{{ order.customer_notes }}</div>{% endif %}
+      <div class="d-grid gap-2 mt-3">
+        <a class="btn btn-outline-success btn-sm" href="tel:{{ order.client.user.phone_number }}"><i class="bi bi-telephone me-1"></i>Call customer</a>
+        <a class="btn btn-outline-success btn-sm" href="https://wa.me/{{ order.client.user.phone_number|cut:'+'|cut:' ' }}" target="_blank"><i class="bi bi-whatsapp me-1"></i>WhatsApp</a>
+        <a class="btn btn-outline-secondary btn-sm" href="mailto:{{ order.client.user.email }}"><i class="bi bi-envelope me-1"></i>Email</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
